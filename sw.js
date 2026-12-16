@@ -1,4 +1,4 @@
-const CACHE = 'licencias-v2';
+const CACHE = 'licencias-v3';
 const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -16,8 +16,10 @@ self.addEventListener('activate', e => {
 });
 
 // Primero la red (para recibir cambios); si no hay internet, usa la copia guardada.
+// Los recursos de otros dominios (pdf.js) no se tocan.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then(res => {
