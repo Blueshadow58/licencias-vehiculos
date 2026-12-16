@@ -76,6 +76,11 @@ header.top h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em}
 .drop b{color:var(--azul)}
 .drop.over{border-color:var(--azul);background:#eff6ff}
 
+.solo-lectura{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.drop{position:relative}
+.doc-cab{display:flex;align-items:center;justify-content:space-between}
+.contador{display:inline-block;background:var(--azul);color:#fff;border-radius:999px;font-size:13px;padding:2px 9px;margin-left:6px;vertical-align:middle}
+.drop b{font-size:16px}
 .doc{display:flex;flex-direction:column;gap:10px;padding:14px 0;border-bottom:1px solid var(--borde)}
 .doc:last-child{border-bottom:0;padding-bottom:0}
 .doc:first-child{padding-top:0}
@@ -157,10 +162,8 @@ input.mayus{text-transform:uppercase}
     </div>
 
     <div class="tarjeta">
-      <h3>Vencimiento del permiso</h3>
-      <div class="fila-ven">
-        <input type="date" id="venc" aria-label="Fecha de vencimiento del permiso">
-      </div>
+      <div class="doc-cab"><h3>Documentos <span id="n-docs" class="contador"></span></h3></div>
+      <div id="docs"></div>
     </div>
 
     <div class="tarjeta">
@@ -175,14 +178,16 @@ input.mayus{text-transform:uppercase}
       </label>
       <label id="drop" class="drop">
         <span class="icono">📄</span>
-        <span><b>Elegir PDF</b> o arrástralo aquí</span>
-        <input type="file" id="archivos" accept="application/pdf,.pdf" multiple hidden>
+        <span><b>Toca aquí para elegir PDF</b><br>o arrastra varios a este recuadro</span>
+        <input type="file" id="archivos" accept="application/pdf,.pdf" multiple class="solo-lectura">
       </label>
     </div>
 
     <div class="tarjeta">
-      <h3>Documentos</h3>
-      <div id="docs"></div>
+      <h3>Vencimiento del permiso</h3>
+      <div class="fila-ven">
+        <input type="date" id="venc" aria-label="Fecha de vencimiento del permiso">
+      </div>
     </div>
 
     <button id="borrar-veh" class="peligro ancho">Eliminar este vehículo</button>
@@ -318,6 +323,7 @@ async function renderDocs() {
   const cont = $('#docs'); cont.innerHTML = '';
   const docs = (await docsDe(vid)).sort((a, b) => a.tipo.localeCompare(b.tipo) || b.fecha.localeCompare(a.fecha));
   if (!activo || activo.id !== vid) return; // el usuario cambió de vehículo mientras cargaba
+  $('#n-docs').textContent = docs.length ? docs.length : '';
   if (!docs.length) { cont.innerHTML = '<p style="color:var(--suave);margin:0">Aún no hay PDF para este vehículo.</p>'; return; }
   for (const d of docs) {
     const fila = document.createElement('div');
