@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Licencias de mis vehículos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1e293b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Licencias">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font-family:system-ui,"Segoe UI",Arial,sans-serif;background:#f1f5f9;color:#0f172a;display:flex;height:100vh}
+aside{width:290px;background:#1e293b;color:#e2e8f0;padding:18px;display:flex;flex-direction:column;gap:14px;overflow:auto;flex-shrink:0}
+aside h1{font-size:18px;margin:0}
+#lista{display:flex;flex-direction:column;gap:6px}
+.veh{padding:10px 12px;border-radius:8px;cursor:pointer;background:#334155}
+.veh:hover{background:#475569}
+.veh.activo{background:#2563eb}
+.veh small{display:block;opacity:.8;margin-top:2px}
+#form-veh{display:flex;flex-direction:column;gap:8px;border-top:1px solid #334155;padding-top:14px}
+#form-veh label{font-size:12px;display:flex;flex-direction:column;gap:4px}
+input,select,button{font:inherit}
+input,select{padding:8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#0f172a}
+#form-veh input{border-color:#475569;background:#0f172a;color:#e2e8f0}
+button{padding:8px 12px;border-radius:6px;border:0;background:#2563eb;color:#fff;cursor:pointer}
+button:hover{filter:brightness(1.1)}
+button.sec{background:#e2e8f0;color:#0f172a}
+button.peligro{background:#dc2626}
+main{flex:1;padding:26px;overflow:auto}
+.vacio{color:#64748b;font-size:15px}
+.cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
+h2{margin:0 0 4px}
+.cab p{margin:0;color:#475569}
+.tarjeta{background:#fff;border-radius:10px;padding:16px 18px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.tarjeta h3{margin:0 0 12px;font-size:16px}
+.fila{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.tarjeta.fila{margin-bottom:16px}
+.estado{padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600}
+.verde{background:#dcfce7;color:#166534}
+.amarillo{background:#fef9c3;color:#854d0e}
+.rojo{background:#fee2e2;color:#991b1b}
+.drop{display:block;border:2px dashed #94a3b8;border-radius:10px;padding:28px;text-align:center;color:#475569;cursor:pointer}
+.drop:hover,.drop.over{border-color:#2563eb;background:#eff6ff}
+.doc{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #e2e8f0}
+.doc:last-child{border-bottom:0}
+.doc small{color:#64748b}
+.acc{display:flex;gap:6px;flex-shrink:0}
+#visor{position:fixed;inset:0;background:rgba(15,23,42,.85);display:flex;flex-direction:column;padding:16px;gap:10px}
+#visor-barra{display:flex;justify-content:space-between;align-items:center;color:#fff;gap:12px}
+#visor iframe{flex:1;border:0;background:#fff;border-radius:8px}
+@media (max-width:700px){
+  body{flex-direction:column;height:auto;min-height:100vh}
+  aside{width:100%;max-height:none}
+  main{padding:16px}
+  .cab{flex-direction:column}
+  .doc{flex-direction:column;align-items:flex-start}
+}
+</style>
+</head>
+<body>
+
+<aside>
+  <h1>🚗 Mis vehículos</h1>
+  <div id="lista"></div>
+  <form id="form-veh">
+    <strong style="font-size:14px">Agregar vehículo</strong>
+    <input name="patente" placeholder="Patente (ej. ABCD12)" required>
+    <input name="marca" placeholder="Marca" required>
+    <input name="modelo" placeholder="Modelo">
+    <input name="anio" type="number" placeholder="Año" min="1950" max="2100">
+    <label>Vence permiso de circulación<input name="vencimiento" type="date"></label>
+    <button>Guardar vehículo</button>
+  </form>
+</aside>
+
+<main>
+  <p id="vacio" class="vacio">Agrega tu primer vehículo en el panel de la izquierda.</p>
+  <div id="detalle" hidden>
+    <div class="cab">
+      <div><h2 id="d-titulo"></h2><p id="d-sub"></p></div>
+      <button id="borrar-veh" class="peligro">Eliminar vehículo</button>
+    </div>
+    <div class="tarjeta fila">
+      <label>Vence el permiso&nbsp;<input type="date" id="venc"></label>
+      <span id="d-estado" class="estado"></span>
+    </div>
+    <div class="tarjeta">
+      <h3>Subir PDF</h3>
+      <div class="fila">
+        <label>Tipo de documento&nbsp;
+          <select id="tipo">
+            <option>Permiso de circulación</option>
+            <option>Seguro obligatorio</option>
+            <option>Revisión técnica</option>
+            <option>Otro</option>
+          </select>
+        </label>
+      </div>
+      <label id="drop" class="drop">
+        Arrastra los PDF aquí o haz clic para elegirlos
+        <input type="file" id="archivos" accept="application/pdf,.pdf" multiple hidden>
+      </label>
+    </div>
+    <div class="tarjeta">
+      <h3>Documentos guardados</h3>
+      <div id="docs"></div>
+    </div>
+  </div>
+</main>
+
+<div id="visor" hidden>
+  <div id="visor-barra">
+    <span id="visor-titulo"></span>
+    <button class="sec" id="visor-cerrar">Cerrar</button>
+  </div>
+  <iframe id="visor-frame"></iframe>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+// Vehículos: localStorage. PDF: IndexedDB (los archivos no caben bien en localStorage).
+let vehiculos = JSON.parse(localStorage.getItem('vehiculos') || '[]');
+let activo = null, db = null, urlVisor = null;
+
+function abrirDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('licencias', 1);
+    r.onupgradeneeded = () => {
+      const s = r.result.createObjectStore('docs', { keyPath: 'id' });
+      s.createIndex('vehiculo', 'vehiculoId');
+    };
+    r.onsuccess = () => { db = r.result; res(); };
+    r.onerror = () => rej(r.error);
+  });
+}
+const store = modo => db.transaction('docs', modo).objectStore('docs');
+const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const docsDe = id => req(store('readonly').index('vehiculo').getAll(id));
+const guardar = () => localStorage.setItem('vehiculos', JSON.stringify(vehiculos));
+
+function estadoVenc(f) {
+  if (!f) return { txt: 'Sin fecha de vencimiento', cls: '' };
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const dias = Math.round((new Date(f + 'T00:00:00') - hoy) / 86400000);
+  if (dias < 0) return { txt: `Vencido hace ${-dias} días`, cls: 'rojo' };
+  if (dias <= 30) return { txt: `Vence en ${dias} días`, cls: 'amarillo' };
+  return { txt: `Vigente hasta ${f}`, cls: 'verde' };
+}
+
+function renderLista() {
+  const cont = $('#lista'); cont.innerHTML = '';
+  if (!vehiculos.length) { cont.innerHTML = '<small>Sin vehículos aún.</small>'; return; }
+  vehiculos.forEach(v => {
+    const d = document.createElement('div');
+    d.className = 'veh' + (activo && activo.id === v.id ? ' activo' : '');
+    const t = document.createElement('strong');
+    t.textContent = `${v.patente} · ${v.marca} ${v.modelo || ''}`.trim();
+    const s = document.createElement('small');
+    s.textContent = v.anio ? `Año ${v.anio}` : '';
+    d.append(t, s);
+    d.onclick = () => seleccionar(v.id);
+    cont.appendChild(d);
+  });
+}
+
+function seleccionar(id) {
+  activo = vehiculos.find(v => v.id === id) || null;
+  renderLista();
+  mostrar();
+}
+
+function mostrar() {
+  $('#vacio').hidden = !!activo;
+  $('#detalle').hidden = !activo;
+  if (!activo) return;
+  $('#d-titulo').textContent = `${activo.patente} · ${activo.marca} ${activo.modelo || ''}`.trim();
+  $('#d-sub').textContent = activo.anio ? `Año ${activo.anio}` : '';
+  $('#venc').value = activo.vencimiento || '';
+  const e = estadoVenc(activo.vencimiento);
+  const el = $('#d-estado');
+  el.textContent = e.txt;
+  el.className = 'estado ' + e.cls;
+  renderDocs();
+}
+
+async function renderDocs() {
+  const vid = activo.id;
+  const cont = $('#docs'); cont.innerHTML = '';
+  const docs = (await docsDe(vid)).sort((a, b) => a.tipo.localeCompare(b.tipo) || b.fecha.localeCompare(a.fecha));
+  if (!activo || activo.id !== vid) return; // el usuario cambió de vehículo mientras cargaba
+  if (!docs.length) { cont.innerHTML = '<small>Aún no hay PDF para este vehículo.</small>'; return; }
+  for (const d of docs) {
+    const fila = document.createElement('div');
+    fila.className = 'doc';
+    fila.innerHTML = '<div><strong></strong><br><small></small></div>' +
+      '<div class="acc"><button data-a="ver">Ver</button><button class="sec" data-a="bajar">Descargar</button><button class="peligro" data-a="borrar">Eliminar</button></div>';
+    fila.querySelector('strong').textContent = `${d.tipo} — ${d.nombre}`;
+    fila.querySelector('small').textContent = `${new Date(d.fecha).toLocaleDateString('es-CL')} · ${(d.blob.size / 1048576).toFixed(2)} MB`;
+    fila.querySelector('[data-a=ver]').onclick = () => abrirVisor(d);
+    fila.querySelector('[data-a=bajar]').onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(d.blob);
+      a.download = d.nombre;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    fila.querySelector('[data-a=borrar]').onclick = async () => {
+      if (!confirm(`¿Eliminar "${d.nombre}"?`)) return;
+      await req(store('readwrite').delete(d.id));
+      renderDocs();
+    };
+    cont.appendChild(fila);
+  }
+}
+
+async function subir(files) {
+  if (!activo) return;
+  const vid = activo.id;
+  const tipo = $('#tipo').value;
+  const lista = Array.from(files);
+  for (const f of lista) {
+    if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) {
+      alert(`"${f.name}" no es PDF, se omite.`);
+      continue;
+    }
+    await req(store('readwrite').add({
+      id: nuevoId(), vehiculoId: vid, tipo, nombre: f.name,
+      fecha: new Date().toISOString(), blob: f
+    }));
+  }
+  if (activo && activo.id === vid) renderDocs();
+}
+
+function abrirVisor(d) {
+  cerrarVisor();
+  urlVisor = URL.createObjectURL(d.blob);
+  $('#visor-titulo').textContent = d.nombre;
+  $('#visor-frame').src = urlVisor;
+  $('#visor').hidden = false;
+}
+function cerrarVisor() {
+  $('#visor').hidden = true;
+  $('#visor-frame').src = 'about:blank';
+  if (urlVisor) { URL.revokeObjectURL(urlVisor); urlVisor = null; }
+}
+$('#visor-cerrar').onclick = cerrarVisor;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarVisor(); });
+
+// Agregar vehículo
+$('#form-veh').onsubmit = e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const v = {
+    id: nuevoId(),
+    patente: f.get('patente').trim().toUpperCase(),
+    marca: f.get('marca').trim(),
+    modelo: f.get('modelo').trim(),
+    anio: f.get('anio'),
+    vencimiento: f.get('vencimiento')
+  };
+  vehiculos.push(v);
+  guardar();
+  e.target.reset();
+  seleccionar(v.id);
+};
+
+// Cambiar fecha de vencimiento
+$('#venc').onchange = e => {
+  if (!activo) return;
+  activo.vencimiento = e.target.value;
+  guardar();
+  mostrar();
+};
+
+// Eliminar vehículo y sus PDF
+$('#borrar-veh').onclick = async () => {
+  if (!activo || !confirm('¿Eliminar este vehículo y todos sus PDF?')) return;
+  for (const d of await docsDe(activo.id)) await req(store('readwrite').delete(d.id));
+  vehiculos = vehiculos.filter(v => v.id !== activo.id);
+  guardar();
+  activo = null;
+  renderLista();
+  mostrar();
+};
+
+// Subir PDF: arrastrar o elegir
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => subir(e.dataTransfer.files));
+$('#archivos').onchange = e => { subir(e.target.files); e.target.value = ''; };
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+
+// Arranque
+abrirDB().then(() => {
+  renderLista();
+  if (vehiculos.length) seleccionar(vehiculos[0].id);
+  else mostrar();
+});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
