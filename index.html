@@ -10,6 +10,9 @@
 <meta name="theme-color" content="#1e293b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Licencias">
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
 <style>
 :root{
   --azul:#2563eb; --fondo:#f1f5f9; --tarjeta:#ffffff;
@@ -176,6 +179,7 @@ input.mayus{text-transform:uppercase}
         <button class="sec" id="btn-exportar">Exportar</button>
         <button class="sec" id="btn-importar">Importar</button>
       </div>
+      <button id="btn-emparejar" class="ancho" style="margin-top:8px">📱 Pasar datos a otro teléfono (QR)</button>
       <p class="nota">Guarda todo (vehículos y PDF) en un archivo. Úsalo si cambias de teléfono o borras los datos del navegador.</p>
       <input type="file" id="archivo-respaldo" accept="application/json,.json" class="solo-lectura">
     </div>
@@ -255,6 +259,14 @@ input.mayus{text-transform:uppercase}
       <button type="submit">Guardar vehículo</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="dlg-par">
+  <div class="dcab">
+    <h2>Pasar datos a otro teléfono</h2>
+    <button class="sec" type="button" id="par-cerrar" style="min-height:36px;padding:8px 12px">Cerrar</button>
+  </div>
+  <div id="par-cuerpo" style="padding:4px 20px 20px;display:flex;flex-direction:column;gap:12px;align-items:center"></div>
 </dialog>
 
 <div id="visor" hidden>
@@ -611,6 +623,249 @@ $('#archivo-respaldo').onchange = async e => {
     alert('No pude leer ese respaldo. Revisa que sea un archivo exportado desde esta app.');
   }
 };
+
+// ---------- Pasar datos entre dos teléfonos (WebRTC + QR) ----------
+// Paso 1: el que envía muestra un QR (oferta). Paso 2: el que recibe lo escanea y muestra
+// otro QR (respuesta). El que envía escanea esa respuesta y los datos viajan directo.
+const dlgPar = $('#dlg-par');
+const RTC_CFG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const PREFIJO = 'LIC1:';
+let pc = null, canal = null, pararLector = null;
+let bufPartes = [];
+
+const boton = (txt, fn, cls) => { const b = document.createElement('button'); b.textContent = txt; if (cls) b.className = cls; b.onclick = fn; return b; };
+const parrafo = txt => { const p = document.createElement('p'); p.style.margin = '0'; p.style.textAlign = 'center'; p.textContent = txt; return p; };
+const paso = (...nodos) => { const c = $('#par-cuerpo'); c.innerHTML = ''; nodos.forEach(n => c.appendChild(n)); };
+const codificar = desc => PREFIJO + LZString.compressToEncodedURIComponent(JSON.stringify({ type: desc.type, sdp: desc.sdp }));
+const decodificar = s => {
+  if (!s || !s.startsWith(PREFIJO)) throw new Error('codigo');
+  const d = JSON.parse(LZString.decompressFromEncodedURIComponent(s.slice(PREFIJO.length)));
+  if (!d || !d.type || !d.sdp) throw new Error('codigo');
+  return d;
+};
+
+function esperarICE(p) {
+  return new Promise(res => {
+    if (p.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, 5000);
+    p.addEventListener('icegatheringstatechange', () => {
+      if (p.iceGatheringState === 'complete') { clearTimeout(t); res(); }
+    });
+  });
+}
+
+function qrNode(texto) {
+  const cv = document.createElement('canvas');
+  QRCode.toCanvas(cv, texto, { errorCorrectionLevel: 'L', margin: 1, width: 260 })
+    .catch(() => { cv.replaceWith(parrafo('Este código es demasiado largo para QR. Usa el código de texto de abajo.')); });
+  return cv;
+}
+
+function campoCodigo(codigo, titulo) {
+  const d = document.createElement('details'); d.style.width = '100%';
+  const s = document.createElement('summary'); s.textContent = titulo;
+  const ta = document.createElement('textarea');
+  ta.value = codigo; ta.readOnly = true; ta.rows = 4;
+  ta.style.cssText = 'width:100%;font-size:12px;margin-top:8px;border-radius:8px;padding:8px';
+  ta.onclick = () => ta.select();
+  d.append(s, ta);
+  return d;
+}
+
+function campoPegar(titulo, alUsar) {
+  const d = document.createElement('details'); d.style.width = '100%';
+  const s = document.createElement('summary'); s.textContent = titulo;
+  const ta = document.createElement('textarea');
+  ta.rows = 4; ta.placeholder = 'Pega aquí el código';
+  ta.style.cssText = 'width:100%;font-size:12px;margin-top:8px;border-radius:8px;padding:8px';
+  const b = boton('Usar este código', () => alUsar(ta.value.trim()), 'ancho');
+  b.style.marginTop = '8px';
+  d.append(s, ta, b);
+  return d;
+}
+
+function elegirModo() {
+  paso(
+    parrafo('¿Este teléfono envía sus datos o recibe los datos de otro?'),
+    boton('Enviar mis datos', iniciarEnvio, 'ancho'),
+    boton('Recibir datos', iniciarRecepcion, 'ancho sec')
+  );
+}
+
+$('#btn-emparejar').onclick = () => { elegirModo(); dlgPar.showModal(); };
+$('#par-cerrar').onclick = () => dlgPar.close();
+dlgPar.addEventListener('close', () => {
+  if (pararLector) { pararLector(); pararLector = null; }
+  if (canal) { try { canal.close(); } catch (e) {} canal = null; }
+  if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+  bufPartes = [];
+});
+
+// Lector de QR con la cámara (jsQR)
+function escanear(alEncontrar) {
+  if (!window.jsQR) { alert('No cargó el lector de QR. Revisa la conexión a internet.'); return; }
+  let stream = null, activo = true, raf = 0;
+  const parar = () => { activo = false; cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); };
+  pararLector = parar;
+  const video = document.createElement('video');
+  video.setAttribute('playsinline', ''); video.muted = true; video.autoplay = true;
+  video.style.cssText = 'width:100%;border-radius:12px;background:#000';
+  const cv = document.createElement('canvas');
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  paso(video, parrafo('Apunta la cámara al QR del otro teléfono.'), boton('Cancelar', () => { parar(); pararLector = null; elegirModo(); }, 'sec'));
+
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+    .then(async s => {
+      if (!activo) { s.getTracks().forEach(t => t.stop()); return; }
+      stream = s;
+      video.srcObject = s;
+      await video.play();
+      const loop = () => {
+        if (!activo) return;
+        if (video.readyState === video.HAVE_ENOUGH_DATA) {
+          cv.width = video.videoWidth; cv.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0, cv.width, cv.height);
+          const img = ctx.getImageData(0, 0, cv.width, cv.height);
+          const r = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+          if (r && r.data && r.data.startsWith(PREFIJO)) { parar(); pararLector = null; alEncontrar(r.data); return; }
+        }
+        raf = requestAnimationFrame(loop);
+      };
+      loop();
+    })
+    .catch(() => {
+      alert('No pude usar la cámara. Revisa el permiso, o usa el código de texto.');
+      parar(); pararLector = null; elegirModo();
+    });
+}
+
+// ENVÍO
+async function iniciarEnvio() {
+  if (!window.LZString || !window.QRCode) { alert('Faltan librerías. Revisa la conexión a internet.'); return; }
+  if (pc) { try { pc.close(); } catch (e) {} }
+  pc = new RTCPeerConnection(RTC_CFG);
+  canal = pc.createDataChannel('licencias');
+  canal.onopen = () => enviarCopia();
+  await pc.setLocalDescription(await pc.createOffer());
+  await esperarICE(pc);
+  const codigo = codificar(pc.localDescription);
+  paso(
+    parrafo('Paso 1: en el OTRO teléfono toca "Recibir datos" y escanea este QR.'),
+    qrNode(codigo),
+    campoCodigo(codigo, 'Si no escanea, copia este código al otro teléfono'),
+    boton('Escanear la respuesta del otro teléfono', () => escanear(aplicarRespuesta), 'ancho'),
+    campoPegar('O pega aquí la respuesta (código de texto)', aplicarRespuesta)
+  );
+}
+
+async function aplicarRespuesta(codigo) {
+  try {
+    const desc = decodificar(codigo);
+    if (desc.type !== 'answer') throw new Error('tipo');
+    await pc.setRemoteDescription(desc);
+    paso(parrafo('Conectando con el otro teléfono...'));
+  } catch (e) {
+    alert('Ese código no es la respuesta del otro teléfono. Inténtalo de nuevo.');
+    iniciarEnvio();
+  }
+}
+
+async function enviarCopia() {
+  paso(parrafo('Conectado. Enviando datos...'));
+  try {
+    const json = JSON.stringify(await construirCopia());
+    const TAM = 16000;
+    const partes = Math.max(1, Math.ceil(json.length / TAM));
+    canal.send(JSON.stringify({ t: 'inicio', partes }));
+    for (let i = 0; i < partes; i++) {
+      while (canal.bufferedAmount > 4000000) await new Promise(r => setTimeout(r, 50));
+      canal.send(JSON.stringify({ t: 'parte', i, d: json.slice(i * TAM, (i + 1) * TAM) }));
+    }
+    canal.send(JSON.stringify({ t: 'fin' }));
+    paso(parrafo('✅ Datos enviados. Ya puedes cerrar esta ventana.'), boton('Cerrar', () => dlgPar.close(), 'ancho'));
+  } catch (e) {
+    alert('Hubo un problema al enviar los datos.');
+  }
+}
+
+// RECEPCIÓN
+function iniciarRecepcion() {
+  paso(
+    parrafo('Paso 1: escanea el QR que muestra el otro teléfono.'),
+    boton('Escanear QR', () => escanear(procesarOferta), 'ancho'),
+    campoPegar('O pega aquí el código del otro teléfono', procesarOferta)
+  );
+}
+
+async function procesarOferta(codigo) {
+  try {
+    if (pc) { try { pc.close(); } catch (e) {} }
+    pc = new RTCPeerConnection(RTC_CFG);
+    pc.ondatachannel = ev => { canal = ev.channel; prepararRecepcion(canal); };
+    await pc.setRemoteDescription(decodificar(codigo));
+    await pc.setLocalDescription(await pc.createAnswer());
+    await esperarICE(pc);
+    const resp = codificar(pc.localDescription);
+    paso(
+      parrafo('Paso 2: en el otro teléfono toca "Escanear la respuesta" y escanea este QR.'),
+      qrNode(resp),
+      campoCodigo(resp, 'Si no escanea, copia este código al otro teléfono'),
+      parrafo('Esperando los datos...')
+    );
+  } catch (e) {
+    alert('Ese código no es válido. Pide al otro teléfono que empiece de nuevo.');
+    iniciarRecepcion();
+  }
+}
+
+function prepararRecepcion(ch) {
+  paso(parrafo('Conectado. Recibiendo datos...'));
+  ch.onmessage = async ev => {
+    const m = JSON.parse(ev.data);
+    if (m.t === 'inicio') bufPartes = new Array(m.partes);
+    else if (m.t === 'parte') bufPartes[m.i] = m.d;
+    else if (m.t === 'fin') {
+      try {
+        await importarCopia(JSON.parse(bufPartes.join('')));
+        paso(parrafo('✅ Datos recibidos e importados.'), boton('Cerrar', () => dlgPar.close(), 'ancho'));
+      } catch (e) {
+        alert('No pude importar los datos recibidos.');
+      }
+      bufPartes = [];
+    }
+  };
+}
+
+// Compartido: arma y aplica el respaldo
+async function construirCopia() {
+  const docs = [];
+  for (const v of vehiculos) {
+    for (const d of await docsDe(v.id)) {
+      docs.push({
+        id: d.id, vehiculoId: d.vehiculoId, tipo: d.tipo, nombre: d.nombre, fecha: d.fecha,
+        mime: d.blob.type, data: await blobADataURL(d.blob)
+      });
+    }
+  }
+  return { app: 'licencias', version: 2, vehiculos, docs };
+}
+
+async function importarCopia(copia) {
+  if (copia.app !== 'licencias' || !Array.isArray(copia.vehiculos)) throw new Error('formato');
+  for (const v of copia.vehiculos) {
+    if (!vehiculos.some(x => x.id === v.id)) vehiculos.push(v);
+  }
+  for (const d of copia.docs || []) {
+    const blob = await (await fetch(d.data)).blob();
+    await req(store('readwrite').put({
+      id: d.id, vehiculoId: d.vehiculoId, tipo: d.tipo, nombre: d.nombre, fecha: d.fecha,
+      blob: new Blob([blob], { type: d.mime || blob.type })
+    }));
+  }
+  guardar();
+  renderLista();
+  if (activo) mostrar();
+}
 
 // Arranque
 abrirDB().then(() => {
