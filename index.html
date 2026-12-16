@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Licencias de mis vehículos</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -11,113 +11,225 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Licencias">
 <style>
+:root{
+  --azul:#2563eb; --azul-osc:#1d4ed8; --fondo:#f1f5f9; --tarjeta:#ffffff;
+  --texto:#0f172a; --suave:#64748b; --borde:#e2e8f0; --header:#1e293b;
+  --verde:#15803d; --verde-bg:#dcfce7; --amar:#a16207; --amar-bg:#fef9c3;
+  --rojo:#b91c1c; --rojo-bg:#fee2e2;
+}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;font-family:system-ui,"Segoe UI",Arial,sans-serif;background:#f1f5f9;color:#0f172a;display:flex;height:100vh}
-aside{width:290px;background:#1e293b;color:#e2e8f0;padding:18px;display:flex;flex-direction:column;gap:14px;overflow:auto;flex-shrink:0}
-aside h1{font-size:18px;margin:0}
-#lista{display:flex;flex-direction:column;gap:6px}
-.veh{padding:10px 12px;border-radius:8px;cursor:pointer;background:#334155}
-.veh:hover{background:#475569}
-.veh.activo{background:#2563eb}
-.veh small{display:block;opacity:.8;margin-top:2px}
-#form-veh{display:flex;flex-direction:column;gap:8px;border-top:1px solid #334155;padding-top:14px}
-#form-veh label{font-size:12px;display:flex;flex-direction:column;gap:4px}
-input,select,button{font:inherit}
-input,select{padding:8px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#0f172a}
-#form-veh input{border-color:#475569;background:#0f172a;color:#e2e8f0}
-button{padding:8px 12px;border-radius:6px;border:0;background:#2563eb;color:#fff;cursor:pointer}
-button:hover{filter:brightness(1.1)}
-button.sec{background:#e2e8f0;color:#0f172a}
-button.peligro{background:#dc2626}
-main{flex:1;padding:26px;overflow:auto}
-.vacio{color:#64748b;font-size:15px}
-.cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
-h2{margin:0 0 4px}
-.cab p{margin:0;color:#475569}
-.tarjeta{background:#fff;border-radius:10px;padding:16px 18px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fondo);color:var(--texto);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:12px;padding:12px 16px;font-weight:600;background:var(--azul);color:#fff;min-height:44px;transition:filter .15s,transform .05s}
+button:active{transform:scale(.98)}
+button:hover{filter:brightness(1.05)}
+button.sec{background:#e2e8f0;color:var(--texto)}
+button.fantasma{background:transparent;color:#fff;padding:8px 10px;min-height:40px}
+button.peligro{background:var(--rojo-bg);color:var(--rojo)}
+button.ancho{width:100%}
+input,select{width:100%;padding:12px 14px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;color:var(--texto);min-height:48px;font-size:16px}
+label.campo{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:#334155}
+
+/* Cabecera */
+header.top{position:sticky;top:0;z-index:10;background:var(--header);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px}
+header.top h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em}
+#btn-volver{display:none}
+
+/* Layout mobile-first: una columna */
+.app{display:block;padding:14px 14px calc(env(safe-area-inset-bottom) + 24px)}
+#panel-lista{display:flex;flex-direction:column;gap:12px}
+#panel-detalle{display:flex;flex-direction:column;gap:14px}
+#sin-seleccion{display:none}
+
+.vacio-box{background:var(--tarjeta);border-radius:16px;padding:28px 20px;text-align:center;color:var(--suave);box-shadow:0 1px 3px rgba(15,23,42,.06)}
+.vacio-box strong{display:block;color:var(--texto);font-size:17px;margin-bottom:6px}
+
+/* Tarjetas de vehículo */
+.veh{background:var(--tarjeta);border-radius:16px;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;box-shadow:0 1px 3px rgba(15,23,42,.06);border:2px solid transparent;text-align:left;width:100%}
+.veh:active{background:#f8fafc}
+.veh.activo{border-color:var(--azul)}
+.patente{display:inline-block;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:800;font-size:18px;letter-spacing:.08em;background:#f8fafc;border:2px solid #334155;border-radius:8px;padding:2px 10px;color:var(--texto)}
+.veh .sub{color:var(--suave);font-size:14px;margin-top:8px}
+.flecha{color:#94a3b8;font-size:22px}
+
+/* Estados */
+.estado{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700}
+.estado::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.verde{background:var(--verde-bg);color:var(--verde)}
+.amarillo{background:var(--amar-bg);color:var(--amar)}
+.rojo{background:var(--rojo-bg);color:var(--rojo)}
+.neutro{background:#e2e8f0;color:var(--suave)}
+
+/* Detalle */
+.cab-veh{background:var(--header);color:#fff;border-radius:18px;padding:18px}
+.cab-veh h2{margin:10px 0 4px;font-size:20px}
+.cab-veh p{margin:0;color:#cbd5e1;font-size:14px}
+.cab-veh .estado{margin-top:12px}
+.tarjeta{background:var(--tarjeta);border-radius:16px;padding:16px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
 .tarjeta h3{margin:0 0 12px;font-size:16px}
-.fila{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-.tarjeta.fila{margin-bottom:16px}
-.estado{padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600}
-.verde{background:#dcfce7;color:#166534}
-.amarillo{background:#fef9c3;color:#854d0e}
-.rojo{background:#fee2e2;color:#991b1b}
-.drop{display:block;border:2px dashed #94a3b8;border-radius:10px;padding:28px;text-align:center;color:#475569;cursor:pointer}
-.drop:hover,.drop.over{border-color:#2563eb;background:#eff6ff}
-.doc{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #e2e8f0}
-.doc:last-child{border-bottom:0}
-.doc small{color:#64748b}
-.acc{display:flex;gap:6px;flex-shrink:0}
-#visor{position:fixed;inset:0;background:rgba(15,23,42,.85);display:flex;flex-direction:column;padding:16px;gap:10px}
-#visor-barra{display:flex;justify-content:space-between;align-items:center;color:#fff;gap:12px}
-#visor iframe{flex:1;border:0;background:#fff;border-radius:8px}
-@media (max-width:700px){
-  body{flex-direction:column;height:auto;min-height:100vh}
-  aside{width:100%;max-height:none}
-  main{padding:16px}
-  .cab{flex-direction:column}
-  .doc{flex-direction:column;align-items:flex-start}
+.fila-ven{display:flex;flex-direction:column;gap:10px}
+
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:2px dashed #94a3b8;border-radius:14px;padding:24px 16px;text-align:center;color:#334155;cursor:pointer;background:#f8fafc}
+.drop .icono{font-size:30px}
+.drop b{color:var(--azul)}
+.drop.over{border-color:var(--azul);background:#eff6ff}
+
+.doc{display:flex;flex-direction:column;gap:10px;padding:14px 0;border-bottom:1px solid var(--borde)}
+.doc:last-child{border-bottom:0;padding-bottom:0}
+.doc:first-child{padding-top:0}
+.doc .titulo{font-weight:700;font-size:15px;word-break:break-word}
+.doc .meta{color:var(--suave);font-size:13px;margin-top:3px}
+.tag{display:inline-block;font-size:12px;font-weight:700;background:#e0e7ff;color:#3730a3;padding:3px 9px;border-radius:6px;margin-bottom:4px}
+.acc{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.acc button{padding:10px 6px;font-size:14px;min-height:42px}
+
+/* Diálogo de nuevo vehículo (bottom sheet en móvil) */
+dialog{border:0;padding:0;border-radius:20px;width:min(440px,calc(100% - 24px));margin:auto;background:var(--tarjeta);color:var(--texto)}
+dialog::backdrop{background:rgba(15,23,42,.6)}
+dialog .dcab{padding:18px 20px 6px;display:flex;justify-content:space-between;align-items:center}
+dialog h2{margin:0;font-size:19px}
+#form-veh{display:flex;flex-direction:column;gap:12px;padding:10px 20px 20px}
+.fila2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acciones{display:flex;gap:10px;margin-top:6px}
+.acciones button{flex:1}
+input.mayus{text-transform:uppercase}
+
+/* Visor de PDF a pantalla completa */
+#visor{position:fixed;inset:0;background:#0f172a;display:flex;flex-direction:column;z-index:50}
+#visor-barra{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:#1e293b}
+#visor-titulo{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#visor iframe{flex:1;border:0;background:#fff;width:100%}
+
+/* Tablet y escritorio: dos columnas */
+@media (min-width:900px){
+  body{overflow:hidden}
+  .app{display:grid;grid-template-columns:380px 1fr;gap:20px;height:calc(100vh - 62px);padding:20px;overflow:hidden}
+  #panel-lista,#panel-detalle{overflow:auto;min-height:0}
+  #panel-detalle{padding-right:4px}
+  #sin-seleccion{display:flex;align-items:center;justify-content:center;height:100%;color:var(--suave);font-size:16px;text-align:center;padding:20px}
+  .acc{grid-template-columns:repeat(3,auto);justify-content:start}
+  .acc button{min-width:110px}
+  .doc{flex-direction:row;align-items:center;justify-content:space-between}
+  .doc:first-child{padding-top:14px}
+  .doc:last-child{padding-bottom:14px}
+  .fila-ven{flex-direction:row;align-items:center;flex-wrap:wrap}
 }
+
+/* Móvil con un vehículo abierto: muestra solo el detalle */
+@media (max-width:899px){
+  body.con-detalle #panel-lista{display:none}
+  body.con-detalle #btn-volver{display:inline-flex}
+  body.con-detalle #btn-nuevo{display:none}
+  body.con-detalle header.top h1{font-size:17px}
+  #btn-volver{display:none}
+}
+@media (max-width:899px){
+  body:not(.con-detalle) #btn-volver{display:none}
+}
+#btn-volver{background:transparent;color:#fff;padding:8px 10px;min-height:40px;font-size:16px}
 </style>
 </head>
 <body>
 
-<aside>
+<header class="top">
+  <button id="btn-volver" class="fantasma" aria-label="Volver">‹ Volver</button>
   <h1>🚗 Mis vehículos</h1>
-  <div id="lista"></div>
-  <form id="form-veh">
-    <strong style="font-size:14px">Agregar vehículo</strong>
-    <input name="patente" placeholder="Patente (ej. ABCD12)" required>
-    <input name="marca" placeholder="Marca" required>
-    <input name="modelo" placeholder="Modelo">
-    <input name="anio" type="number" placeholder="Año" min="1950" max="2100">
-    <label>Vence permiso de circulación<input name="vencimiento" type="date"></label>
-    <button>Guardar vehículo</button>
-  </form>
-</aside>
+  <button id="btn-nuevo">+ Vehículo</button>
+</header>
 
-<main>
-  <p id="vacio" class="vacio">Agrega tu primer vehículo en el panel de la izquierda.</p>
-  <div id="detalle" hidden>
-    <div class="cab">
-      <div><h2 id="d-titulo"></h2><p id="d-sub"></p></div>
-      <button id="borrar-veh" class="peligro">Eliminar vehículo</button>
+<main class="app">
+  <section id="panel-lista" aria-label="Vehículos">
+    <div id="lista"></div>
+    <div id="vacio-lista" class="vacio-box" hidden>
+      <strong>Todavía no tienes vehículos</strong>
+      Toca <b>+ Vehículo</b> para agregar el primero y subir su permiso de circulación en PDF.
     </div>
-    <div class="tarjeta fila">
-      <label>Vence el permiso&nbsp;<input type="date" id="venc"></label>
+  </section>
+
+  <section id="panel-detalle" hidden aria-label="Detalle del vehículo">
+    <div class="cab-veh">
+      <span class="patente" id="d-patente"></span>
+      <h2 id="d-titulo"></h2>
+      <p id="d-sub"></p>
       <span id="d-estado" class="estado"></span>
     </div>
+
+    <div class="tarjeta">
+      <h3>Vencimiento del permiso</h3>
+      <div class="fila-ven">
+        <input type="date" id="venc" aria-label="Fecha de vencimiento del permiso">
+      </div>
+    </div>
+
     <div class="tarjeta">
       <h3>Subir PDF</h3>
-      <div class="fila">
-        <label>Tipo de documento&nbsp;
-          <select id="tipo">
-            <option>Permiso de circulación</option>
-            <option>Seguro obligatorio</option>
-            <option>Revisión técnica</option>
-            <option>Otro</option>
-          </select>
-        </label>
-      </div>
+      <label class="campo" style="margin-bottom:12px">Tipo de documento
+        <select id="tipo">
+          <option>Permiso de circulación</option>
+          <option>Seguro obligatorio</option>
+          <option>Revisión técnica</option>
+          <option>Otro</option>
+        </select>
+      </label>
       <label id="drop" class="drop">
-        Arrastra los PDF aquí o haz clic para elegirlos
+        <span class="icono">📄</span>
+        <span><b>Elegir PDF</b> o arrástralo aquí</span>
         <input type="file" id="archivos" accept="application/pdf,.pdf" multiple hidden>
       </label>
     </div>
+
     <div class="tarjeta">
-      <h3>Documentos guardados</h3>
+      <h3>Documentos</h3>
       <div id="docs"></div>
     </div>
-  </div>
+
+    <button id="borrar-veh" class="peligro ancho">Eliminar este vehículo</button>
+  </section>
+
+  <section id="sin-seleccion">
+    <p>Selecciona un vehículo a la izquierda para ver sus documentos.</p>
+  </section>
 </main>
+
+<dialog id="dlg-veh">
+  <div class="dcab">
+    <h2>Nuevo vehículo</h2>
+    <button class="sec" type="button" id="dlg-cancelar" style="min-height:36px;padding:8px 12px">Cerrar</button>
+  </div>
+  <form id="form-veh">
+    <label class="campo">Patente
+      <input name="patente" class="mayus" placeholder="ABCD12" required autocomplete="off">
+    </label>
+    <div class="fila2">
+      <label class="campo">Marca
+        <input name="marca" placeholder="Toyota" required>
+      </label>
+      <label class="campo">Modelo
+        <input name="modelo" placeholder="Yaris">
+      </label>
+    </div>
+    <div class="fila2">
+      <label class="campo">Año
+        <input name="anio" type="number" inputmode="numeric" placeholder="2019" min="1950" max="2100">
+      </label>
+      <label class="campo">Vence permiso
+        <input name="vencimiento" type="date">
+      </label>
+    </div>
+    <div class="acciones">
+      <button type="submit">Guardar vehículo</button>
+    </div>
+  </form>
+</dialog>
 
 <div id="visor" hidden>
   <div id="visor-barra">
     <span id="visor-titulo"></span>
-    <button class="sec" id="visor-cerrar">Cerrar</button>
+    <button class="sec" id="visor-cerrar" style="min-height:38px;padding:8px 12px">Cerrar</button>
   </div>
-  <iframe id="visor-frame"></iframe>
+  <iframe id="visor-frame" title="Visor de PDF"></iframe>
 </div>
 
 <script>
@@ -143,29 +255,38 @@ const store = modo => db.transaction('docs', modo).objectStore('docs');
 const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const docsDe = id => req(store('readonly').index('vehiculo').getAll(id));
 const guardar = () => localStorage.setItem('vehiculos', JSON.stringify(vehiculos));
+const nombreVeh = v => `${v.marca} ${v.modelo || ''}`.trim();
 
 function estadoVenc(f) {
-  if (!f) return { txt: 'Sin fecha de vencimiento', cls: '' };
+  if (!f) return { txt: 'Sin fecha de vencimiento', cls: 'neutro' };
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
   const dias = Math.round((new Date(f + 'T00:00:00') - hoy) / 86400000);
   if (dias < 0) return { txt: `Vencido hace ${-dias} días`, cls: 'rojo' };
+  if (dias === 0) return { txt: 'Vence hoy', cls: 'amarillo' };
   if (dias <= 30) return { txt: `Vence en ${dias} días`, cls: 'amarillo' };
   return { txt: `Vigente hasta ${f}`, cls: 'verde' };
 }
 
 function renderLista() {
   const cont = $('#lista'); cont.innerHTML = '';
-  if (!vehiculos.length) { cont.innerHTML = '<small>Sin vehículos aún.</small>'; return; }
+  $('#vacio-lista').hidden = vehiculos.length > 0;
   vehiculos.forEach(v => {
-    const d = document.createElement('div');
-    d.className = 'veh' + (activo && activo.id === v.id ? ' activo' : '');
-    const t = document.createElement('strong');
-    t.textContent = `${v.patente} · ${v.marca} ${v.modelo || ''}`.trim();
-    const s = document.createElement('small');
-    s.textContent = v.anio ? `Año ${v.anio}` : '';
-    d.append(t, s);
-    d.onclick = () => seleccionar(v.id);
-    cont.appendChild(d);
+    const b = document.createElement('button');
+    b.className = 'veh' + (activo && activo.id === v.id ? ' activo' : '');
+    b.style.background = '';
+    const izq = document.createElement('div');
+    const pat = document.createElement('span'); pat.className = 'patente'; pat.textContent = v.patente;
+    const sub = document.createElement('div'); sub.className = 'sub';
+    sub.textContent = nombreVeh(v) + (v.anio ? ` · ${v.anio}` : '');
+    izq.append(pat, sub);
+    const est = estadoVenc(v.vencimiento);
+    const chip = document.createElement('span'); chip.className = 'estado ' + est.cls; chip.textContent = est.cls === 'verde' ? 'Vigente' : (est.cls === 'neutro' ? 'Sin fecha' : (est.cls === 'rojo' ? 'Vencido' : 'Por vencer'));
+    const flecha = document.createElement('span'); flecha.className = 'flecha'; flecha.textContent = '›';
+    const der = document.createElement('div'); der.style.display = 'flex'; der.style.alignItems = 'center'; der.style.gap = '8px';
+    der.append(chip, flecha);
+    b.append(izq, der);
+    b.onclick = () => seleccionar(v.id);
+    cont.appendChild(b);
   });
 }
 
@@ -176,11 +297,14 @@ function seleccionar(id) {
 }
 
 function mostrar() {
-  $('#vacio').hidden = !!activo;
-  $('#detalle').hidden = !activo;
-  if (!activo) return;
-  $('#d-titulo').textContent = `${activo.patente} · ${activo.marca} ${activo.modelo || ''}`.trim();
-  $('#d-sub').textContent = activo.anio ? `Año ${activo.anio}` : '';
+  const hay = !!activo;
+  document.body.classList.toggle('con-detalle', hay);
+  $('#panel-detalle').hidden = !hay;
+  $('#sin-seleccion').hidden = hay;
+  if (!hay) return;
+  $('#d-patente').textContent = activo.patente;
+  $('#d-titulo').textContent = nombreVeh(activo);
+  $('#d-sub').textContent = activo.anio ? `Año ${activo.anio}` : 'Sin año registrado';
   $('#venc').value = activo.vencimiento || '';
   const e = estadoVenc(activo.vencimiento);
   const el = $('#d-estado');
@@ -194,14 +318,15 @@ async function renderDocs() {
   const cont = $('#docs'); cont.innerHTML = '';
   const docs = (await docsDe(vid)).sort((a, b) => a.tipo.localeCompare(b.tipo) || b.fecha.localeCompare(a.fecha));
   if (!activo || activo.id !== vid) return; // el usuario cambió de vehículo mientras cargaba
-  if (!docs.length) { cont.innerHTML = '<small>Aún no hay PDF para este vehículo.</small>'; return; }
+  if (!docs.length) { cont.innerHTML = '<p style="color:var(--suave);margin:0">Aún no hay PDF para este vehículo.</p>'; return; }
   for (const d of docs) {
     const fila = document.createElement('div');
     fila.className = 'doc';
-    fila.innerHTML = '<div><strong></strong><br><small></small></div>' +
-      '<div class="acc"><button data-a="ver">Ver</button><button class="sec" data-a="bajar">Descargar</button><button class="peligro" data-a="borrar">Eliminar</button></div>';
-    fila.querySelector('strong').textContent = `${d.tipo} — ${d.nombre}`;
-    fila.querySelector('small').textContent = `${new Date(d.fecha).toLocaleDateString('es-CL')} · ${(d.blob.size / 1048576).toFixed(2)} MB`;
+    fila.innerHTML = '<div class="info"><span class="tag"></span><div class="titulo"></div><div class="meta"></div></div>' +
+      '<div class="acc"><button data-a="ver">Ver</button><button class="sec" data-a="bajar">Bajar</button><button class="peligro" data-a="borrar">Borrar</button></div>';
+    fila.querySelector('.tag').textContent = d.tipo;
+    fila.querySelector('.titulo').textContent = d.nombre;
+    fila.querySelector('.meta').textContent = `${new Date(d.fecha).toLocaleDateString('es-CL')} · ${(d.blob.size / 1048576).toFixed(2)} MB`;
     fila.querySelector('[data-a=ver]').onclick = () => abrirVisor(d);
     fila.querySelector('[data-a=bajar]').onclick = () => {
       const a = document.createElement('a');
@@ -211,7 +336,7 @@ async function renderDocs() {
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
     fila.querySelector('[data-a=borrar]').onclick = async () => {
-      if (!confirm(`¿Eliminar "${d.nombre}"?`)) return;
+      if (!confirm(`¿Borrar "${d.nombre}"?`)) return;
       await req(store('readwrite').delete(d.id));
       renderDocs();
     };
@@ -252,13 +377,18 @@ function cerrarVisor() {
 $('#visor-cerrar').onclick = cerrarVisor;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarVisor(); });
 
-// Agregar vehículo
+// Diálogo de nuevo vehículo
+const dlg = $('#dlg-veh');
+$('#btn-nuevo').onclick = () => { $('#form-veh').reset(); dlg.showModal(); };
+$('#dlg-cancelar').onclick = () => dlg.close();
+$('#btn-volver').onclick = () => seleccionar(null);
+
 $('#form-veh').onsubmit = e => {
   e.preventDefault();
   const f = new FormData(e.target);
   const v = {
     id: nuevoId(),
-    patente: f.get('patente').trim().toUpperCase(),
+    patente: f.get('patente').trim().toUpperCase().replace(/\s+/g, ''),
     marca: f.get('marca').trim(),
     modelo: f.get('modelo').trim(),
     anio: f.get('anio'),
@@ -266,7 +396,7 @@ $('#form-veh').onsubmit = e => {
   };
   vehiculos.push(v);
   guardar();
-  e.target.reset();
+  dlg.close();
   seleccionar(v.id);
 };
 
@@ -289,7 +419,7 @@ $('#borrar-veh').onclick = async () => {
   mostrar();
 };
 
-// Subir PDF: arrastrar o elegir
+// Subir PDF: elegir o arrastrar
 const drop = $('#drop');
 ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
