@@ -361,7 +361,6 @@ function renderResumen() {
 function renderLista() {
   const cont = $('#lista'); cont.innerHTML = '';
   $('#vacio-lista').hidden = vehiculos.length > 0;
-  $('#respaldo').hidden = vehiculos.length === 0;
   vehiculos.forEach(v => {
     const b = document.createElement('button');
     b.className = 'veh' + (activo && activo.id === v.id ? ' activo' : '');
