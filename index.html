@@ -126,7 +126,12 @@ input.mayus{text-transform:uppercase}
 #visor{position:fixed;inset:0;background:#0f172a;display:flex;flex-direction:column;z-index:50}
 #visor-barra{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;background:#1e293b}
 #visor-titulo{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-#visor iframe{flex:1;border:0;background:#fff;width:100%}
+#visor-pdf{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px;background:#334155}
+#visor-pdf canvas{display:block;height:auto;margin:0 0 10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4);max-width:none}
+.botones-subir{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.boton-archivo{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;min-height:54px;border-radius:12px;background:var(--azul);color:#fff;font-weight:700;font-size:15px;cursor:pointer;padding:8px}
+.boton-archivo.verde-b2{background:#0f766e}
+.boton-archivo:active{transform:scale(.98)}
 #visor-img{flex:1;min-height:0;width:100%;height:100%;object-fit:contain;background:#000}
 
 /* Tablet y escritorio: dos columnas */
@@ -208,11 +213,15 @@ input.mayus{text-transform:uppercase}
           <option>Otro</option>
         </select>
       </label>
-      <label id="drop" class="drop">
-        <span class="icono">📄</span>
-        <span><b>Toca aquí para elegir PDF o foto</b><br>o arrastra varios a este recuadro</span>
-        <input type="file" id="archivos" accept="application/pdf,.pdf,image/*" multiple class="solo-lectura">
-      </label>
+      <div class="botones-subir">
+        <label class="boton-archivo">📄 Elegir PDF
+          <input type="file" id="archivos-pdf" accept="application/pdf,.pdf" multiple class="solo-lectura">
+        </label>
+        <label class="boton-archivo verde-b2">📷 Foto / galería
+          <input type="file" id="archivos-foto" accept="image/*" multiple class="solo-lectura">
+        </label>
+      </div>
+      <p class="nota">¿No aparece tu PDF? Toca "Elegir PDF" y busca en Archivos o Documentos del teléfono.</p>
     </div>
 
     <div class="tarjeta">
@@ -272,9 +281,12 @@ input.mayus{text-transform:uppercase}
 <div id="visor" hidden>
   <div id="visor-barra">
     <span id="visor-titulo"></span>
-    <button class="sec" id="visor-cerrar" style="min-height:38px;padding:8px 12px">Cerrar</button>
+    <span style="display:flex;gap:8px">
+      <button id="visor-bajar" style="min-height:38px;padding:8px 12px">Bajar</button>
+      <button class="sec" id="visor-cerrar" style="min-height:38px;padding:8px 12px">Cerrar</button>
+    </span>
   </div>
-  <iframe id="visor-frame" title="Visor de PDF"></iframe>
+  <div id="visor-pdf"></div>
   <img id="visor-img" alt="Documento" hidden>
 </div>
 
@@ -471,41 +483,85 @@ async function renderDocs() {
 function esImagen(f) { return f.type.startsWith('image/'); }
 function esPDF(f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name); }
 
-async function subir(files) {
+// origen: 'pdf' o 'foto' (según el botón que se usó)
+async function subir(files, origen) {
   if (!activo) return;
   const vid = activo.id;
   const tipo = $('#tipo').value;
   const lista = Array.from(files);
   for (const f of lista) {
-    if (!esPDF(f) && !esImagen(f)) {
-      alert(`"${f.name}" no es PDF ni foto, se omite.`);
-      continue;
-    }
+    const esFoto = origen === 'foto' || (origen !== 'pdf' && esImagen(f));
+    const mime = esFoto ? (f.type && f.type.startsWith('image/') ? f.type : 'image/jpeg') : 'application/pdf';
+    let nombre = f.name || (esFoto ? 'foto' : 'documento');
+    if (!/\.[a-z0-9]{2,5}$/i.test(nombre)) nombre += esFoto ? '.jpg' : '.pdf';
     await req(store('readwrite').add({
-      id: nuevoId(), vehiculoId: vid, tipo, nombre: f.name || 'foto.jpg',
-      fecha: new Date().toISOString(), blob: f
+      id: nuevoId(), vehiculoId: vid, tipo, nombre,
+      fecha: new Date().toISOString(), blob: new Blob([f], { type: mime })
     }));
   }
   if (activo && activo.id === vid) renderDocs();
 }
 
+// Visor: los PDF se dibujan página por página con pdf.js (no depende del visor del teléfono)
+let visorToken = 0, visorDoc = null;
+
 function abrirVisor(d) {
   cerrarVisor();
-  urlVisor = URL.createObjectURL(d.blob);
+  const tok = ++visorToken;
+  visorDoc = d;
   $('#visor-titulo').textContent = d.nombre;
+  $('#visor').hidden = false;
   if (d.blob.type.startsWith('image/')) {
+    urlVisor = URL.createObjectURL(d.blob);
     $('#visor-img').src = urlVisor;
     $('#visor-img').hidden = false;
   } else {
-    $('#visor-frame').src = urlVisor;
-    $('#visor-frame').hidden = false;
+    verPDF(d.blob, tok);
   }
-  $('#visor').hidden = false;
 }
+
+async function verPDF(blob, tok) {
+  const cont = $('#visor-pdf');
+  const aviso = (txt) => { cont.innerHTML = ''; const p = document.createElement('p'); p.style.cssText = 'color:#fff;text-align:center;margin-top:40px;padding:0 16px'; p.textContent = txt; cont.appendChild(p); };
+  aviso('Cargando PDF…');
+  for (let i = 0; i < 50 && !pdfjs; i++) await new Promise(r => setTimeout(r, 200));
+  if (tok !== visorToken) return;
+  if (!pdfjs) { aviso('No pude cargar el visor (revisa tu internet). Toca "Bajar" para abrirlo con otra app.'); return; }
+  try {
+    const pdf = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise;
+    if (tok !== visorToken) return;
+    cont.innerHTML = '';
+    const ancho = cont.clientWidth - 16;
+    const dpr = window.devicePixelRatio || 1;
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      if (tok !== visorToken) return;
+      const base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: (ancho / base.width) * dpr });
+      const c = document.createElement('canvas');
+      c.width = vp.width; c.height = vp.height;
+      c.style.width = ancho + 'px';
+      cont.appendChild(c);
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    }
+  } catch (e) {
+    if (tok === visorToken) aviso('No pude abrir este PDF. Toca "Bajar" para abrirlo con otra app.');
+  }
+}
+
+function bajarDoc(d) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(d.blob);
+  a.download = d.nombre;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 function cerrarVisor() {
+  visorToken++;
+  visorDoc = null;
   $('#visor').hidden = true;
-  $('#visor-frame').src = 'about:blank';
-  $('#visor-frame').hidden = true;
+  $('#visor-pdf').innerHTML = '';
   $('#visor-img').removeAttribute('src');
   $('#visor-img').hidden = true;
   if (urlVisor) { URL.revokeObjectURL(urlVisor); urlVisor = null; }
@@ -556,13 +612,11 @@ $('#borrar-veh').onclick = async () => {
   mostrar();
 };
 
-// Subir: elegir, arrastrar o botón flotante
-const drop = $('#drop');
-['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', e => subir(e.dataTransfer.files));
-$('#archivos').onchange = e => { subir(e.target.files); e.target.value = ''; };
-$('#fab').onclick = () => $('#archivos').click();
+// Subir: botones PDF / foto y botón flotante
+$('#archivos-pdf').onchange = e => { subir(e.target.files, 'pdf'); e.target.value = ''; };
+$('#archivos-foto').onchange = e => { subir(e.target.files, 'foto'); e.target.value = ''; };
+$('#fab').onclick = () => $('#archivos-pdf').click();
+$('#visor-bajar').onclick = () => { if (visorDoc) bajarDoc(visorDoc); };
 window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => e.preventDefault());
 
