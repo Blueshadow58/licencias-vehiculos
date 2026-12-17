@@ -100,7 +100,7 @@ header.top h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em}
 .doc .titulo{font-weight:700;font-size:15px;word-break:break-word}
 .doc .meta{color:var(--suave);font-size:13px;margin-top:3px}
 .tag{display:inline-block;font-size:12px;font-weight:700;background:#e0e7ff;color:#3730a3;padding:3px 9px;border-radius:6px;margin-bottom:4px}
-.acc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.acc{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
 .acc button{padding:10px 6px;font-size:14px;min-height:42px}
 
 /* Respaldo */
@@ -141,7 +141,7 @@ input.mayus{text-transform:uppercase}
   #panel-lista,#panel-detalle{overflow:auto;min-height:0}
   #panel-detalle{padding-right:4px}
   #sin-seleccion{display:flex;align-items:center;justify-content:center;height:100%;color:var(--suave);font-size:16px;text-align:center;padding:20px}
-  .acc{grid-template-columns:repeat(3,auto);justify-content:start}
+  .acc{grid-template-columns:repeat(4,auto);justify-content:start}
   .acc button{min-width:110px}
   .fab{display:none!important}
 }
@@ -451,7 +451,7 @@ async function renderDocs() {
     fila.className = 'doc';
     fila.innerHTML = '<div class="thumb">' + (d.blob.type.startsWith('image/') ? '🖼️' : '📄') + '</div>' +
       '<div class="info"><span class="tag"></span><div class="titulo"></div><div class="meta"></div>' +
-      '<div class="acc"><button data-a="ver">Ver</button><button class="sec" data-a="bajar">Bajar</button><button class="peligro" data-a="borrar">Borrar</button></div></div>';
+      '<div class="acc"><button data-a="ver">Ver</button><button class="sec" data-a="renombrar">Renombrar</button><button class="sec" data-a="bajar">Bajar</button><button class="peligro" data-a="borrar">Borrar</button></div></div>';
     fila.querySelector('.tag').textContent = d.tipo;
     fila.querySelector('.titulo').textContent = d.nombre;
     fila.querySelector('.meta').textContent = `${new Date(d.fecha).toLocaleDateString('es-CL')} · ${(d.blob.size / 1048576).toFixed(2)} MB`;
@@ -462,6 +462,17 @@ async function renderDocs() {
       a.download = d.nombre;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    fila.querySelector('[data-a=renombrar]').onclick = async () => {
+      const escrito = prompt('Nuevo nombre del archivo:', d.nombre);
+      if (!escrito || !escrito.trim()) return;
+      let nuevo = escrito.trim();
+      const ext = d.nombre.match(/\.[a-z0-9]{2,5}$/i);
+      if (ext && !/\.[a-z0-9]{2,5}$/i.test(nuevo)) nuevo += ext[0];
+      d.nombre = nuevo;
+      await req(store('readwrite').put(d));
+      if (visorDoc && visorDoc.id === d.id) $('#visor-titulo').textContent = nuevo;
+      renderDocs();
     };
     fila.querySelector('[data-a=borrar]').onclick = async () => {
       if (!confirm(`¿Borrar "${d.nombre}"?`)) return;
