@@ -129,6 +129,9 @@ input.mayus{text-transform:uppercase}
 #visor-titulo{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 #visor-pdf{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;padding:8px;background:#334155}
 #visor-pdf canvas{display:block;height:auto;margin:0 0 10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4);max-width:none}
+.cargando{display:flex;flex-direction:column;align-items:center;gap:14px;padding:30px 0;color:var(--suave)}
+.spin{width:44px;height:44px;border:4px solid #e2e8f0;border-top-color:var(--azul);border-radius:50%;animation:gira .8s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
 .botones-subir{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .boton-archivo{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;min-height:54px;border-radius:12px;background:var(--azul);color:#fff;font-weight:700;font-size:15px;cursor:pointer;padding:8px}
 .boton-archivo.verde-b2{background:#0f766e}
@@ -715,6 +718,12 @@ let bufPartes = [];
 
 const boton = (txt, fn, cls) => { const b = document.createElement('button'); b.textContent = txt; if (cls) b.className = cls; b.onclick = fn; return b; };
 const parrafo = txt => { const p = document.createElement('p'); p.style.margin = '0'; p.style.textAlign = 'center'; p.textContent = txt; return p; };
+const cargando = txt => {
+  const d = document.createElement('div'); d.className = 'cargando';
+  const s = document.createElement('div'); s.className = 'spin';
+  d.append(s, parrafo(txt));
+  return d;
+};
 const paso = (...nodos) => { const c = $('#par-cuerpo'); c.innerHTML = ''; nodos.forEach(n => c.appendChild(n)); };
 const codificar = desc => PREFIJO + LZString.compressToEncodedURIComponent(JSON.stringify({ type: desc.type, sdp: desc.sdp }));
 const decodificar = s => {
@@ -727,26 +736,23 @@ const decodificar = s => {
 function esperarICE(p) {
   return new Promise(res => {
     if (p.iceGatheringState === 'complete') return res();
-    const t = setTimeout(res, 5000);
+    const t = setTimeout(res, 2500);
     p.addEventListener('icegatheringstatechange', () => {
       if (p.iceGatheringState === 'complete') { clearTimeout(t); res(); }
     });
   });
 }
 
+// QR como imagen de tamaño fijo (no se puede estirar, a diferencia del canvas)
 function qrNode(texto) {
-  const cv = document.createElement('canvas');
-  // QR grande: ocupa casi todo el ancho para que cualquier cámara lo alcance a leer
+  const img = document.createElement('img');
   const css = Math.min(window.innerWidth - 60, 480);
-  cv.style.width = css + 'px';
-  cv.style.height = css + 'px';
-  cv.style.flex = 'none';
-  cv.style.display = 'block';
-  cv.style.borderRadius = '12px';
-  cv.style.background = '#fff';
-  QRCode.toCanvas(cv, texto, { errorCorrectionLevel: 'L', margin: 2, width: Math.round(css * Math.min(window.devicePixelRatio || 1, 3)) })
-    .catch(() => { cv.replaceWith(parrafo('Este código es demasiado largo para QR. Usa el código de texto de abajo.')); });
-  return cv;
+  img.alt = 'Código QR';
+  img.style.cssText = `width:${css}px;height:${css}px;display:block;border-radius:12px;background:#fff;flex:none`;
+  QRCode.toDataURL(texto, { errorCorrectionLevel: 'L', margin: 2, width: Math.round(css * Math.min(window.devicePixelRatio || 1, 3)) })
+    .then(url => { img.src = url; })
+    .catch(() => { img.replaceWith(parrafo('Este código es demasiado largo para QR. Usa el código de texto de abajo.')); });
+  return img;
 }
 
 function campoCodigo(codigo, titulo) {
@@ -844,6 +850,7 @@ function escanear(alEncontrar) {
 // ENVÍO
 async function iniciarEnvio() {
   if (!window.LZString || !window.QRCode) { alert('Faltan librerías. Revisa la conexión a internet.'); return; }
+  paso(cargando('Preparando la conexión...'));
   if (pc) { try { pc.close(); } catch (e) {} }
   pc = new RTCPeerConnection(RTC_CFG);
   canal = pc.createDataChannel('licencias');
@@ -900,6 +907,7 @@ function iniciarRecepcion() {
 }
 
 async function procesarOferta(codigo) {
+  paso(cargando('Preparando la respuesta...'));
   try {
     if (pc) { try { pc.close(); } catch (e) {} }
     pc = new RTCPeerConnection(RTC_CFG);
