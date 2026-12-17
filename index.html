@@ -114,6 +114,7 @@ header.top h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em}
 /* Diálogo de nuevo vehículo */
 dialog{border:0;padding:0;border-radius:20px;width:min(440px,calc(100% - 24px));margin:auto;background:var(--tarjeta);color:var(--texto)}
 dialog::backdrop{background:rgba(15,23,42,.6)}
+#dlg-par{width:min(560px,calc(100% - 12px))}
 dialog .dcab{padding:18px 20px 6px;display:flex;justify-content:space-between;align-items:center}
 dialog h2{margin:0;font-size:19px}
 #form-veh{display:flex;flex-direction:column;gap:12px;padding:10px 20px 20px}
@@ -736,11 +737,11 @@ function esperarICE(p) {
 function qrNode(texto) {
   const cv = document.createElement('canvas');
   // QR grande: ocupa casi todo el ancho para que cualquier cámara lo alcance a leer
-  const css = Math.min(window.innerWidth * 0.88, 420);
+  const css = Math.min(window.innerWidth - 40, 520);
   cv.style.width = css + 'px';
-  cv.style.height = css + 'px';
-  cv.style.maxWidth = '100%';
+  cv.style.height = 'auto';
   cv.style.borderRadius = '12px';
+  cv.style.background = '#fff';
   QRCode.toCanvas(cv, texto, { errorCorrectionLevel: 'L', margin: 2, width: Math.round(css * Math.min(window.devicePixelRatio || 1, 3)) })
     .catch(() => { cv.replaceWith(parrafo('Este código es demasiado largo para QR. Usa el código de texto de abajo.')); });
   return cv;
