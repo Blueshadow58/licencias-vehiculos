@@ -735,7 +735,13 @@ function esperarICE(p) {
 
 function qrNode(texto) {
   const cv = document.createElement('canvas');
-  QRCode.toCanvas(cv, texto, { errorCorrectionLevel: 'L', margin: 1, width: 260 })
+  // QR grande: ocupa casi todo el ancho para que cualquier cámara lo alcance a leer
+  const css = Math.min(window.innerWidth * 0.88, 420);
+  cv.style.width = css + 'px';
+  cv.style.height = css + 'px';
+  cv.style.maxWidth = '100%';
+  cv.style.borderRadius = '12px';
+  QRCode.toCanvas(cv, texto, { errorCorrectionLevel: 'L', margin: 2, width: Math.round(css * Math.min(window.devicePixelRatio || 1, 3)) })
     .catch(() => { cv.replaceWith(parrafo('Este código es demasiado largo para QR. Usa el código de texto de abajo.')); });
   return cv;
 }
@@ -791,14 +797,28 @@ function escanear(alEncontrar) {
   video.style.cssText = 'width:100%;border-radius:12px;background:#000';
   const cv = document.createElement('canvas');
   const ctx = cv.getContext('2d', { willReadFrequently: true });
-  paso(video, parrafo('Apunta la cámara al QR del otro teléfono.'), boton('Cancelar', () => { parar(); pararLector = null; elegirModo(); }, 'sec'));
+  paso(video, parrafo('Pon el QR del otro teléfono centrado y aleja o acerca el teléfono (unos 20 a 30 cm) hasta que se vea nítido.'), boton('Cancelar', () => { parar(); pararLector = null; elegirModo(); }, 'sec'));
 
-  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })
     .then(async s => {
       if (!activo) { s.getTracks().forEach(t => t.stop()); return; }
       stream = s;
       video.srcObject = s;
       await video.play();
+      // Si la cámara soporta zoom (muchos Xiaomi sí), se puede acercar el lector
+      const track = s.getVideoTracks()[0];
+      const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+      if (caps.zoom) {
+        const sl = document.createElement('input');
+        sl.type = 'range'; sl.min = caps.zoom.min; sl.max = caps.zoom.max; sl.step = caps.zoom.step || 0.1;
+        sl.value = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 2));
+        sl.style.width = '100%';
+        sl.oninput = () => track.applyConstraints({ advanced: [{ zoom: Number(sl.value) }] }).catch(() => {});
+        const et = parrafo('Zoom');
+        video.insertAdjacentElement('afterend', sl);
+        sl.insertAdjacentElement('afterend', et);
+        track.applyConstraints({ advanced: [{ zoom: Number(sl.value) }] }).catch(() => {});
+      }
       const loop = () => {
         if (!activo) return;
         if (video.readyState === video.HAVE_ENOUGH_DATA) {
