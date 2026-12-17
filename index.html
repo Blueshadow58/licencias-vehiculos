@@ -737,9 +737,11 @@ function esperarICE(p) {
 function qrNode(texto) {
   const cv = document.createElement('canvas');
   // QR grande: ocupa casi todo el ancho para que cualquier cámara lo alcance a leer
-  const css = Math.min(window.innerWidth - 40, 520);
+  const css = Math.min(window.innerWidth - 60, 480);
   cv.style.width = css + 'px';
-  cv.style.height = 'auto';
+  cv.style.height = css + 'px';
+  cv.style.flex = 'none';
+  cv.style.display = 'block';
   cv.style.borderRadius = '12px';
   cv.style.background = '#fff';
   QRCode.toCanvas(cv, texto, { errorCorrectionLevel: 'L', margin: 2, width: Math.round(css * Math.min(window.devicePixelRatio || 1, 3)) })
